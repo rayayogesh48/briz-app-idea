@@ -7,6 +7,7 @@ import {
   ConnectionBanner,
   DeliveryStatus,
   ImageMessage,
+  InAppNotificationBanner,
   MediaCaption,
   MessageActionButton,
   MessageActions,
@@ -27,7 +28,9 @@ import {
   StatusBadge,
   TextBubble,
   toggleReaction,
+  useInAppNotification,
   useThemedStyles,
+  type InAppNotificationPayload,
   type MessageDeliveryStatus,
   type Reaction,
   type Theme,
@@ -58,10 +61,66 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
+const SPECIMEN_TEXT: InAppNotificationPayload = {
+  id: 'notif-spec-1',
+  conversationId: 'conv-maya',
+  sender: MAYA,
+  previewKind: 'text',
+  text: 'Hey! Are you still picking up the sourdough bread today?',
+  timestamp: 'Now',
+};
+
+const SPECIMEN_PHOTO: InAppNotificationPayload = {
+  id: 'notif-spec-2',
+  conversationId: 'conv-himal',
+  sender: { id: 'himal', name: 'Himal Electronics', avatarUri: 'https://i.pravatar.cc/120?img=12' },
+  previewKind: 'photo',
+  text: 'Sent a photo',
+  attachmentThumbnailUri: 'https://picsum.photos/id/1018/160/160',
+  timestamp: 'Now',
+};
+
+const SPECIMEN_VOICE: InAppNotificationPayload = {
+  id: 'notif-spec-3',
+  conversationId: 'conv-pooja',
+  sender: { id: 'pooja', name: 'Pooja Gadgets', avatarUri: 'https://i.pravatar.cc/120?img=32' },
+  previewKind: 'voice',
+  durationMs: 24000,
+  timestamp: 'Now',
+};
+
+const SPECIMEN_ORDER: InAppNotificationPayload = {
+  id: 'notif-spec-4',
+  conversationId: 'conv-kanti',
+  sender: { id: 'kanti', name: 'Kantipur Audio', avatarUri: 'https://i.pravatar.cc/120?img=5' },
+  previewKind: 'order',
+  orderStatusText: 'Your order is ready for pickup',
+  attachmentThumbnailUri: 'https://picsum.photos/id/1025/160/160',
+  timestamp: 'Now',
+};
+
+const SPECIMEN_GROUP: InAppNotificationPayload = {
+  id: 'notif-spec-5',
+  conversationId: 'conv-bakers',
+  sender: MAYA,
+  group: { id: 'bakers', name: 'Briz Bakers' },
+  previewKind: 'text',
+  text: 'Just pulled a fresh batch of sourdough out of the oven!',
+  unreadCount: 3,
+  timestamp: 'Now',
+};
+
 /** Gallery page for the shared primitives, rendered directly rather than through `MessageRenderer`. */
 export function SharedShowcase({ notify }: { notify: (text: string) => void }) {
   const styles = useThemedStyles(createStyles);
   const [menuOpen, setMenuOpen] = useState(false);
+  const {
+    showNotification,
+    previewDisabled,
+    setPreviewDisabled,
+    reducedMotion,
+    setReducedMotion,
+  } = useInAppNotification();
   const [reactions, setReactions] = useState<Reaction[]>([
     { emoji: '👍', count: 3, reactedByMe: true },
     { emoji: '❤️', count: 1 },
@@ -264,6 +323,173 @@ export function SharedShowcase({ notify }: { notify: (text: string) => void }) {
       <Section title="MessageActions" description="The long-press popover, centred here because it has no bubble to anchor to. Long-press any message in the other tabs to open it in context.">
         <View style={styles.padded}>
           <MessageActionButton label="Open action menu" variant="primary" onPress={() => setMenuOpen(true)} />
+        </View>
+      </Section>
+
+      <Section
+        title="In-App Banner · Chat / Notifications / In-App Banner"
+        description="Instagram-style notification banner. Slides down below top safe area, auto-dismisses in 5s (pausing on touch), swipe up to dismiss, groups rapid messages, and queues multi-chat incoming messages."
+      >
+        <View style={styles.padded}>
+          <ChatText variant="labelMedium" color="textPrimary">Interactive Live Triggers (Test Floating Overlay)</ChatText>
+          <View style={styles.buttons}>
+            <View style={styles.wrap}>
+              <MessageActionButton
+                label="Trigger Text Message"
+                variant="primary"
+                onPress={() => {
+                  showNotification(SPECIMEN_TEXT);
+                  notify('Triggered text notification banner');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Photo with Thumbnail"
+                variant="secondary"
+                onPress={() => {
+                  showNotification(SPECIMEN_PHOTO);
+                  notify('Triggered photo banner with thumbnail');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Voice (0:24)"
+                variant="secondary"
+                onPress={() => {
+                  showNotification(SPECIMEN_VOICE);
+                  notify('Triggered voice message banner');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Order Update"
+                variant="primary"
+                onPress={() => {
+                  showNotification(SPECIMEN_ORDER);
+                  notify('Triggered order update banner');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Group Attribution"
+                variant="secondary"
+                onPress={() => {
+                  showNotification(SPECIMEN_GROUP);
+                  notify('Triggered group banner with unread badge');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger 3 Rapid Messages (Test Grouping)"
+                variant="primary"
+                onPress={() => {
+                  showNotification({
+                    id: 'rapid-1',
+                    conversationId: 'conv-sagar',
+                    sender: { id: 'sagar', name: 'Sagar Mobile Hub' },
+                    previewKind: 'text',
+                    text: 'Hello, checking on your order!',
+                  });
+                  setTimeout(() => {
+                    showNotification({
+                      id: 'rapid-2',
+                      conversationId: 'conv-sagar',
+                      sender: { id: 'sagar', name: 'Sagar Mobile Hub' },
+                      previewKind: 'text',
+                      text: 'We also have the screen protector available.',
+                    });
+                  }, 600);
+                  setTimeout(() => {
+                    showNotification({
+                      id: 'rapid-3',
+                      conversationId: 'conv-sagar',
+                      sender: { id: 'sagar', name: 'Sagar Mobile Hub' },
+                      previewKind: 'text',
+                      text: 'Let us know if you want us to add it.',
+                    });
+                  }, 1200);
+                  notify('Triggered 3 rapid messages from Sagar (grouped)');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Queue (2 Senders)"
+                variant="secondary"
+                onPress={() => {
+                  showNotification(SPECIMEN_PHOTO);
+                  setTimeout(() => {
+                    showNotification(SPECIMEN_VOICE);
+                  }, 400);
+                  notify('Triggered 2 senders (Himal then Pooja in queue)');
+                }}
+              />
+              <MessageActionButton
+                label="Trigger Muted Chat (Suppressed)"
+                variant="danger"
+                onPress={() => {
+                  showNotification({
+                    id: 'muted-1',
+                    conversationId: 'conv-pooja',
+                    sender: { id: 'pooja', name: 'Pooja Gadgets' },
+                    previewKind: 'text',
+                    text: 'This chat is muted, so this banner should not show!',
+                    isMuted: true,
+                  });
+                  notify('Sent muted chat notification (suppressed)');
+                }}
+              />
+            </View>
+
+            <View style={styles.wrap}>
+              <MessageActionButton
+                label={previewDisabled ? 'Privacy Preview: Masked ("New message")' : 'Privacy Preview: Full Content'}
+                variant={previewDisabled ? 'danger' : 'secondary'}
+                onPress={() => {
+                  setPreviewDisabled(!previewDisabled);
+                  notify(previewDisabled ? 'Full previews enabled' : 'Privacy previews masked');
+                }}
+              />
+              <MessageActionButton
+                label={reducedMotion ? 'Motion: Reduced (Fade only)' : 'Motion: Spring Slide'}
+                variant={reducedMotion ? 'danger' : 'secondary'}
+                onPress={() => {
+                  setReducedMotion(!reducedMotion);
+                  notify(reducedMotion ? 'Spring animations active' : 'Reduced motion active');
+                }}
+              />
+            </View>
+          </View>
+
+          <ChatText variant="labelMedium" color="textPrimary" style={{ marginTop: 16 }}>
+            Design System Specimen Previews
+          </ChatText>
+          <View style={{ gap: 12 }}>
+            <InAppNotificationBanner
+              notification={SPECIMEN_TEXT}
+              onPress={() => notify('Tapped Text Banner')}
+              onDismiss={() => notify('Dismissed Text Banner')}
+            />
+            <InAppNotificationBanner
+              notification={SPECIMEN_PHOTO}
+              onPress={() => notify('Tapped Photo Banner')}
+              onDismiss={() => notify('Dismissed Photo Banner')}
+            />
+            <InAppNotificationBanner
+              notification={SPECIMEN_VOICE}
+              onPress={() => notify('Tapped Voice Banner')}
+              onDismiss={() => notify('Dismissed Voice Banner')}
+            />
+            <InAppNotificationBanner
+              notification={SPECIMEN_ORDER}
+              onPress={() => notify('Tapped Order Banner')}
+              onDismiss={() => notify('Dismissed Order Banner')}
+            />
+            <InAppNotificationBanner
+              notification={SPECIMEN_GROUP}
+              onPress={() => notify('Tapped Group Banner')}
+              onDismiss={() => notify('Dismissed Group Banner')}
+            />
+            <InAppNotificationBanner
+              notification={SPECIMEN_TEXT}
+              previewDisabled
+              onPress={() => notify('Tapped Hidden Preview Banner')}
+              onDismiss={() => notify('Dismissed Hidden Banner')}
+            />
+          </View>
         </View>
       </Section>
 

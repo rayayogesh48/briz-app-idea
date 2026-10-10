@@ -2,11 +2,13 @@ import type {
   OfferReviewPayload,
   OrderConfirmationPayload,
   OrderItem,
+  OrderReceiptPayload,
   OrderRequestPayload,
   OrderStatusPayload,
   OrderTimelinePayload,
   PickupInformationPayload,
   ProductPayload,
+  RatingPromptPayload,
 } from '../types/messages';
 import { npr, photo } from './fixtures';
 
@@ -22,14 +24,39 @@ const CHARGER: OrderItem = { id: 'charger', name: '20W Fast Charger', quantity: 
 
 const NOTES = 'Please pack both items together.';
 
+/**
+ * Order requests as the seller receives them. The card only offers "Review
+ * Order"; accepting or declining happens in the review sheet.
+ */
 export const orderRequestWithProposal: OrderRequestPayload = {
   orderId: '12',
   items: [{ ...CABLE, proposedUnitPrice: npr(300) }, CHARGER],
   totalItemCount: 4,
   total: npr(4250),
   notes: NOTES,
-  actions: [{ id: 'review-order' }, { id: 'decline', variant: 'dangerGhost' }],
+  actions: [{ id: 'review-order' }],
 };
+
+export const orderRequestSingleItem: OrderRequestPayload = {
+  orderId: '18',
+  items: [{ id: 'earbuds', name: 'Wireless Earbuds Pro', quantity: 2, unitPrice: npr(2800) }],
+  total: npr(5600),
+  actions: [{ id: 'review-order' }],
+};
+
+export const orderRequestMultipleItems: OrderRequestPayload = {
+  orderId: '15',
+  items: [CABLE, CHARGER],
+  totalItemCount: 4,
+  total: npr(4300),
+  notes: NOTES,
+  actions: [{ id: 'review-order' }],
+};
+
+/** The same request on the customer's side: sent, awaiting the seller, nothing to act on. */
+export function asSentRequest(request: OrderRequestPayload): OrderRequestPayload {
+  return { ...request, actions: undefined };
+}
 
 export const orderRequestAccepted: OrderRequestPayload = {
   ...orderRequestWithProposal,
@@ -55,20 +82,13 @@ export const orderRequestExpired: OrderRequestPayload = {
   outcome: 'expired',
 };
 
-export const orderRequestAcceptDecline: OrderRequestPayload = {
-  orderId: '18',
-  items: [{ id: 'earbuds', name: 'Wireless Earbuds Pro', quantity: 2, unitPrice: npr(2800) }],
-  total: npr(5600),
-  actions: [{ id: 'accept' }, { id: 'decline' }],
-};
-
 export const offerReview: OfferReviewPayload = {
   orderId: '12',
   items: [{ ...CABLE, quantity: 2, unitPrice: npr(320) }, CHARGER],
   totalItemCount: 4,
   total: npr(4250),
   notes: NOTES,
-  actions: [{ id: 'review-offer' }, { id: 'decline' }],
+  actions: [{ id: 'review-offer' }],
 };
 
 /** A non-final outcome: the notice appears and the customer can still respond. */
@@ -80,11 +100,24 @@ export const orderConfirmation: OrderConfirmationPayload = {
   totalItemCount: 4,
   total: npr(3950),
   notes: NOTES,
-  actions: [{ id: 'modify-order' }, { id: 'cancel-order' }],
+  actions: [{ id: 'modify-order' }],
+};
+
+/** The seller's own copy after sending a modification: waiting on the customer, no actions. */
+export const orderConfirmationModified: OrderConfirmationPayload = {
+  ...orderConfirmation,
+  actions: undefined,
+  outcome: 'modified-by-seller',
+};
+
+/** The confirmation as the customer sees it. */
+export const orderConfirmationForCustomer: OrderConfirmationPayload = {
+  ...orderConfirmation,
+  actions: [{ id: 'cancel-order' }],
 };
 
 export const orderConfirmationCancelled: OrderConfirmationPayload = {
-  ...orderConfirmation,
+  ...orderConfirmationForCustomer,
   outcome: 'cancelled-by-customer',
 };
 
@@ -120,6 +153,15 @@ export const orderDeliveredStatus: OrderStatusPayload = {
   total: npr(4250),
   schedule: { label: 'Delivered on', value: 'Aug 31 · 2:45 PM' },
   outcome: 'delivered',
+};
+
+export const orderPickedUpStatus: OrderStatusPayload = {
+  heading: 'Order Picked Up',
+  tone: 'neutral',
+  orderId: '12',
+  total: npr(4250),
+  schedule: { label: 'Picked up on', value: 'Aug 31 · 10:42 AM' },
+  outcome: 'picked-up',
 };
 
 export const orderReadyStatus: OrderStatusPayload = {
@@ -174,4 +216,31 @@ export const productOutOfStock: ProductPayload = {
   price: npr(450),
   inStock: false,
   actions: [{ id: 'notify-me', label: 'Notify Me' }],
+};
+
+export const orderReceipt: OrderReceiptPayload = {
+  orderId: '12',
+  invoiceNumber: 'INV-2026-0831-01',
+  date: 'Aug 31, 2026',
+  items: [
+    { id: 'cable', name: 'USB-C to USB-C Fast Charging Cable 1.5m', quantity: 1, unitPrice: npr(300) },
+    { id: 'charger', name: '20W Fast Charger', quantity: 1, unitPrice: npr(1200) },
+  ],
+  subtotal: npr(1500),
+  discount: npr(50),
+  tax: npr(188),
+  total: npr(1638),
+  paymentMethod: 'eSewa Mobile Wallet',
+  paymentStatus: 'paid',
+  notes: 'Customer picked up at Lazimpat branch.',
+  actions: [
+    { id: 'view-receipt', label: 'Download PDF' },
+  ],
+};
+
+export const ratingPrompt: RatingPromptPayload = {
+  orderId: '12',
+  storeName: 'Downtown Electronics Store',
+  title: 'How was your experience?',
+  tags: ['Fast service', 'Great quality', 'Accurate items', 'Polite seller'],
 };

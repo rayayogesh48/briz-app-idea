@@ -53,6 +53,8 @@ const PRESENTATION: Record<MessageType, MessagePresentation> = {
   'order-status': card,
   'order-timeline': card,
   product: card,
+  'order-receipt': card,
+  'rating-prompt': card,
   'call-event': system,
   'system-notice': system,
 };

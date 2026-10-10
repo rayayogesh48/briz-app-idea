@@ -9,6 +9,7 @@ import type {
   RsvpResponse,
   StatusDescriptor,
 } from '../types/messages';
+import { isOrderLinkedMessage } from './orderLinked';
 
 /** State changes a conversation supports locally. Network sync is the app's concern. */
 export type ChatEvent =
@@ -27,7 +28,10 @@ export type ChatEvent =
   /** Records how an order ended up on any commerce card. */
   | { type: 'set-order-outcome'; messageId: string; outcome: OrderOutcome }
   /** Replaces an action card's buttons with a status notice. */
-  | { type: 'resolve'; messageId: string; resolution: StatusDescriptor };
+  | { type: 'resolve'; messageId: string; resolution: StatusDescriptor }
+  | { type: 'prepend'; messages: readonly ChatMessage[] }
+  | { type: 'batch-delete'; messageIds: readonly string[] }
+  | { type: 'submit-rating'; messageId: string; rating: number; tags?: string[]; feedback?: string };
 
 /** Adds, increments, or withdraws the current user's reaction. */
 export function toggleReaction(reactions: readonly Reaction[] = [], emoji: string): Reaction[] {
@@ -96,19 +100,24 @@ export function chatReducer(messages: readonly ChatMessage[], event: ChatEvent):
     case 'append':
       return [...messages, event.message];
 
+    // Order-linked cards are the record of an order, so every delete path leaves them in place.
     case 'delete':
-      return messages.filter((message) => message.id !== event.messageId);
+      return messages.filter((message) => message.id !== event.messageId || isOrderLinkedMessage(message));
 
     case 'delete-for-everyone':
       // Keep identity and position; drop content, quote, reactions and anything else the original carried.
-      return updateMessage(messages, event.messageId, (message) => ({
-        id: message.id,
-        type: 'deleted',
-        senderId: message.senderId,
-        direction: message.direction,
-        createdAt: message.createdAt,
-        payload: { deletedAt: event.deletedAt },
-      }));
+      return updateMessage(messages, event.messageId, (message) =>
+        isOrderLinkedMessage(message)
+          ? message
+          : {
+              id: message.id,
+              type: 'deleted',
+              senderId: message.senderId,
+              direction: message.direction,
+              createdAt: message.createdAt,
+              payload: { deletedAt: event.deletedAt },
+            },
+      );
 
     case 'edit-text':
       return updateMessage(messages, event.messageId, (message) =>
@@ -157,6 +166,30 @@ export function chatReducer(messages: readonly ChatMessage[], event: ChatEvent):
       return updateMessage(messages, event.messageId, (message) =>
         message.type === 'action-card'
           ? { ...message, payload: { ...message.payload, status: event.resolution, actions: [] } }
+          : message,
+      );
+
+    case 'prepend':
+      return [...event.messages, ...messages];
+
+    case 'batch-delete': {
+      const toRemove = new Set(event.messageIds);
+      return messages.filter((m) => !toRemove.has(m.id) || isOrderLinkedMessage(m));
+    }
+
+    case 'submit-rating':
+      return updateMessage(messages, event.messageId, (message) =>
+        message.type === 'rating-prompt'
+          ? {
+              ...message,
+              payload: {
+                ...message.payload,
+                rating: event.rating,
+                selectedTags: event.tags ?? message.payload.selectedTags,
+                feedback: event.feedback ?? message.payload.feedback,
+                submitted: true,
+              },
+            }
           : message,
       );
   }

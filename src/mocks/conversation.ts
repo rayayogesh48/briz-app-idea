@@ -1,5 +1,13 @@
 import type { ChatMessage } from '../types/messages';
-import { orderConfirmedStatus, orderRequestWithProposal, orderTimeline, pickupInformation, productShare } from './commerce';
+import {
+  orderConfirmedStatus,
+  orderReceipt,
+  orderRequestWithProposal,
+  orderTimeline,
+  pickupInformation,
+  productShare,
+  ratingPrompt,
+} from './commerce';
 import { WAVEFORM, photo, stamp } from './fixtures';
 
 const YESTERDAY = '2026-08-30';
@@ -111,6 +119,8 @@ export const CONVERSATION: ChatMessage[] = [
   { ...stamp('c-16', 'incoming', '09:50'), type: 'pickup-information', payload: pickupInformation },
   { ...stamp('c-17', 'incoming', '09:52'), type: 'text', payload: { text: 'Perfect, see you at 10:30!' } },
   { ...stamp('c-18', 'incoming', '09:52'), type: 'text', payload: { text: '🎉' } },
+  { ...stamp('c-19', 'outgoing', '10:45'), deliveryStatus: 'read', type: 'order-receipt', payload: orderReceipt },
+  { ...stamp('c-20', 'incoming', '10:50'), type: 'rating-prompt', payload: ratingPrompt },
 ];
 
 /** First message the seller has not read yet. */
@@ -127,3 +137,23 @@ export const QUICK_REPLIES: readonly string[] = [
 
 /** What the simulated customer answers, in order, repeating. */
 export const SIMULATED_REPLIES: readonly string[] = ['Got it, thank you!', 'Sounds good 👍', 'Okay, see you soon.'];
+
+/** Older messages prepended when the user scrolls to top to exercise pagination. */
+export const OLDER_MESSAGES: readonly ChatMessage[] = [
+  {
+    ...stamp('c-old-1', 'incoming', '14:20', '2026-08-29'),
+    type: 'text',
+    payload: { text: 'Hello, are you located near the Narayanhiti museum gate?' },
+  },
+  {
+    ...stamp('c-old-2', 'outgoing', '14:25', '2026-08-29'),
+    deliveryStatus: 'read',
+    type: 'text',
+    payload: { text: 'Yes, exactly! Just 200m north on the main road.' },
+  },
+  {
+    ...stamp('c-old-3', 'incoming', '14:26', '2026-08-29'),
+    type: 'text',
+    payload: { text: 'Great, thanks for confirming! I will visit soon.' },
+  },
+];

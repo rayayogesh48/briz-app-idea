@@ -184,8 +184,15 @@ describe('conversation state', () => {
       'conv-sagar',
       'conv-kanti',
     ]);
-    expect(filterConversations(CONVERSATIONS, { filter: 'unread', query: 'pooja' })).toHaveLength(1);
-    expect(countByFilter(CONVERSATIONS)).toEqual({ all: 8, unread: 3, orders: 2 });
+    expect(countByFilter(CONVERSATIONS)).toEqual({ all: 7, unread: 3, orders: 2, requests: 1, archived: 1 });
+    const withExtra = [
+      ...CONVERSATIONS,
+      { ...base, id: 'req-1', isRequest: true },
+      { ...base, id: 'arch-1', isArchived: true },
+    ];
+    expect(filterConversations(withExtra, { filter: 'requests' })).toHaveLength(2);
+    expect(filterConversations(withExtra, { filter: 'archived' })).toHaveLength(2);
+    expect(countByFilter(withExtra)).toEqual({ all: 7, unread: 3, orders: 2, requests: 2, archived: 2 });
   });
 
   it('toggles read state both ways', () => {
@@ -218,6 +225,7 @@ describe('conversation state', () => {
       'Mark as Unread',
       'Pin to Top',
       'Mute Notifications',
+      'Archive Chat',
       'View Customer Profile',
       'View Order History',
       'Report Customer',

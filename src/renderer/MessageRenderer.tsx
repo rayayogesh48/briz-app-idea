@@ -1,11 +1,13 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 
+import { SafetyWarning } from '../components/chat/profile/SafetyWarning';
 import { MessageRow } from '../components/chat/shared/MessageRow';
 import { formatReplyCaption as defaultReplyCaption, type ReplyCaptionFormatter } from '../components/chat/shared/ReplyQuote';
 import type { MessageActionHandler } from '../types/actions';
 import type { ChatMessage, GroupPosition, Participant } from '../types/messages';
 import type { MoneyFormatter } from '../utils/format';
+import { detectSafetyRisks, type SafetyRiskId } from '../utils/safetyRisks';
 import { MessageBody } from './MessageBody';
 import { MessageContent } from './MessageContent';
 import { getMessagePresentation } from './messagePresentation';
@@ -22,6 +24,9 @@ export interface MessageRendererProps {
   showSenderName?: boolean;
   /** Highlight the row, e.g. in a multi-select mode. */
   selected?: boolean;
+  /** Whether multi-select mode is currently active. */
+  selectionMode?: boolean;
+  onSelectToggle?: () => void;
   /** Hide the bubble in place while `MessageActions` shows its lifted preview. */
   lifted?: boolean;
   /**
@@ -31,8 +36,26 @@ export interface MessageRendererProps {
   onAction?: MessageActionHandler;
   formatMoney?: MoneyFormatter;
   formatTimestamp?: (iso: string) => string;
+  /**
+   * Warn under incoming text that shares a phone number, an outside payment link,
+   * or asks to move off-platform. On by default.
+   */
+  safetyWarnings?: boolean;
   /** Wording of the line above a reply's quote. Defaults to "You replied to …" / "… replied to …". */
   formatReplyCaption?: ReplyCaptionFormatter;
+}
+
+/** Only what the other person typed is checked; your own messages and structured cards are not. */
+function getSafetyRisks(message: ChatMessage): SafetyRiskId[] {
+  if (message.direction !== 'incoming') return [];
+  switch (message.type) {
+    case 'text':
+    case 'reply':
+    case 'forwarded':
+      return detectSafetyRisks(message.payload.text);
+    default:
+      return [];
+  }
 }
 
 /**
@@ -46,10 +69,13 @@ function MessageRendererComponent({
   showAvatar = false,
   showSenderName = false,
   selected = false,
+  selectionMode = false,
+  onSelectToggle,
   lifted = false,
   onAction,
   formatMoney,
   formatTimestamp,
+  safetyWarnings = true,
   formatReplyCaption = defaultReplyCaption,
 }: MessageRendererProps) {
   const presentation = getMessagePresentation(message);
@@ -65,6 +91,7 @@ function MessageRendererComponent({
 
   const messageId = message.id;
   const reply = message.replyTo;
+  const risks = safetyWarnings ? getSafetyRisks(message) : [];
   const senderName =
     showSenderName && message.direction === 'incoming' && (groupPosition === 'single' || groupPosition === 'first')
       ? sender?.name
@@ -100,12 +127,25 @@ function MessageRendererComponent({
       sender={sender}
       showAvatar={showAvatar}
       selected={selected}
+      selectionMode={selectionMode}
+      onSelectToggle={onSelectToggle}
       lifted={lifted}
       formatTimestamp={formatTimestamp}
+      notice={
+        risks.length > 0 ? (
+          <SafetyWarning
+            risks={risks}
+            onReport={onAction ? () => void onAction({ type: 'report-message', messageId }) : undefined}
+          />
+        ) : undefined
+      }
       onLongPress={onAction ? (anchor) => void onAction({ type: 'long-press', messageId, anchor }) : undefined}
       onSwipeReply={onAction ? () => void onAction({ type: 'swipe-reply', messageId }) : undefined}
       onToggleReaction={
         onAction ? (emoji) => void onAction({ type: 'toggle-reaction', messageId, emoji }) : undefined
+      }
+      onShowReactionsDetail={
+        onAction ? () => void onAction({ type: 'show-reactions-detail', messageId }) : undefined
       }
       onRetry={onAction ? () => void onAction({ type: 'retry-send', messageId }) : undefined}
     >

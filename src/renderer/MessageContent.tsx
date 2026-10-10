@@ -5,8 +5,10 @@ import {
   OrderStatusMessage,
   PickupInformationMessage,
 } from '../components/chat/commerce/messages';
+import { OrderReceiptMessage } from '../components/chat/commerce/OrderReceiptMessage';
 import { OrderTimelineMessage } from '../components/chat/commerce/OrderTimelineMessage';
 import { ProductMessage } from '../components/chat/commerce/ProductMessage';
+import { RatingPromptMessage } from '../components/chat/commerce/RatingPromptMessage';
 import { FileMessage } from '../components/chat/files/FileMessage';
 import { ActionCardMessage } from '../components/chat/interactive/ActionCardMessage';
 import { ContactMessage } from '../components/chat/interactive/ContactMessage';
@@ -215,6 +217,23 @@ export function MessageContent({ message, onAction, formatMoney }: MessageConten
           product={message.payload}
           formatMoney={formatMoney}
           onAction={when((actionId: string) => emit({ type: 'card-action', messageId, actionId }))}
+        />
+      );
+    case 'order-receipt':
+      return (
+        <OrderReceiptMessage
+          receipt={message.payload}
+          formatMoney={formatMoney}
+          onAction={when((actionId: string) => emit({ type: 'card-action', messageId, actionId }))}
+        />
+      );
+    case 'rating-prompt':
+      return (
+        <RatingPromptMessage
+          prompt={message.payload}
+          onSubmit={when((rating: number, tags: string[], feedback?: string) =>
+            void emit({ type: 'rating-submit', messageId, orderId: message.payload.orderId, rating, tags, feedback }),
+          )}
         />
       );
     case 'call-event':

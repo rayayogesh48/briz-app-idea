@@ -1,35 +1,26 @@
 import { useCallback, useEffect, useRef, type Dispatch } from 'react';
 
 import type { MessageAction, MessageActionHandler } from '../../types/actions';
-import type {
-  ChatMessage,
-  CommerceActionId,
-  MessageDirection,
-  OrderOutcome,
-  SystemNoticePayload,
-} from '../../types/messages';
+import type { ChatMessage, CommerceActionId, OrderOutcome, SystemNoticePayload } from '../../types/messages';
 import { assertNever } from '../../utils/assertNever';
 import type { ChatEvent } from '../../utils/chatReducer';
 import type { AnchorRect } from '../../utils/popoverLayout';
+import type { OrderSheetTarget } from './DemoOrderSheets';
 
 const NETWORK_DELAY_MS = 900;
 
 /**
- * Outcome a demo action leads to. The demo user is the seller, so a card they
- * received is from the customer: declining it is a decline by the seller.
+ * Outcome a demo action leads to. An order request is answered by the seller
+ * and a seller's offer by the customer, so the card type says who declined.
  */
-function getDemoOutcome(actionId: CommerceActionId, direction: MessageDirection): OrderOutcome | undefined {
+function getDemoOutcome(actionId: CommerceActionId, message: ChatMessage | undefined): OrderOutcome | undefined {
   switch (actionId) {
     case 'accept':
-    case 'review-order':
-    case 'review-offer':
       return 'accepted';
     case 'decline':
-      return direction === 'incoming' ? 'declined-by-seller' : 'declined-by-customer';
+      return message?.type === 'offer-review' ? 'declined-by-customer' : 'declined-by-seller';
     case 'cancel-order':
       return 'cancelled-by-customer';
-    case 'modify-order':
-      return 'modified-by-seller';
     default:
       return undefined;
   }
@@ -65,6 +56,11 @@ export interface DemoActionOptions {
   onNavigateToMessage?: (messageId: string) => void;
   /** Opens the media viewer. Falls back to a callback note when omitted. */
   onOpenMedia?: (messageId: string, index: number) => void;
+  onShowReactionsDetail?: (messageId: string) => void;
+  /** Opens the report sheet for one message. Falls back to a callback note when omitted. */
+  onReportMessage?: (messageId: string) => void;
+  /** Opens the review or modify sheet for an order card. Falls back to a callback note when omitted. */
+  onOpenOrderSheet?: (target: OrderSheetTarget) => void;
 }
 
 /**
@@ -126,6 +122,9 @@ export function useDemoActionHandler(options: DemoActionOptions): MessageActionH
       const { messageId } = action;
 
       switch (action.type) {
+        case 'report-message':
+          if (latest.current.onReportMessage) return latest.current.onReportMessage(messageId);
+          return notify('Report this message');
         case 'toggle-reaction':
           return dispatch({ type: 'toggle-reaction', messageId, emoji: action.emoji });
         case 'poll-vote':
@@ -153,8 +152,15 @@ export function useDemoActionHandler(options: DemoActionOptions): MessageActionH
         }
 
         case 'commerce-action': {
-          const direction = messages.find((candidate) => candidate.id === messageId)?.direction ?? 'incoming';
-          const outcome = getDemoOutcome(action.actionId, direction);
+          const { onOpenOrderSheet } = latest.current;
+          if (onOpenOrderSheet && (action.actionId === 'review-order' || action.actionId === 'review-offer')) {
+            return onOpenOrderSheet({ kind: 'review', messageId });
+          }
+          if (onOpenOrderSheet && action.actionId === 'modify-order') {
+            return onOpenOrderSheet({ kind: 'modify', messageId });
+          }
+          const message = messages.find((candidate) => candidate.id === messageId);
+          const outcome = getDemoOutcome(action.actionId, message);
           if (!outcome) return notify(`Order #${action.orderId}: ${action.actionId}`);
           return wait().then(() => {
             latest.current.dispatch({ type: 'set-order-outcome', messageId, outcome });
@@ -209,6 +215,18 @@ export function useDemoActionHandler(options: DemoActionOptions): MessageActionH
           return notify(`Search #${action.tag}`);
         case 'call-back':
           return notify('Start a call');
+        case 'show-reactions-detail':
+          if (latest.current.onShowReactionsDetail) return latest.current.onShowReactionsDetail(messageId);
+          return notify('Show reactions details');
+        case 'rating-submit':
+          latest.current.dispatch({
+            type: 'submit-rating',
+            messageId,
+            rating: action.rating,
+            tags: action.tags,
+            feedback: action.feedback,
+          });
+          return notify(`Rating submitted: ${action.rating} stars`);
         default:
           return assertNever(action, 'message action');
       }

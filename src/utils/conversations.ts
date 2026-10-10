@@ -21,11 +21,15 @@ export interface ConversationFilterOptions {
 function matchesFilter(conversation: ConversationSummary, filter: ConversationFilterId): boolean {
   switch (filter) {
     case 'all':
-      return true;
+      return !conversation.isArchived && !conversation.isRequest;
     case 'unread':
-      return isUnread(conversation);
+      return !conversation.isArchived && !conversation.isRequest && isUnread(conversation);
     case 'orders':
-      return conversation.preview.kind === 'order';
+      return !conversation.isArchived && !conversation.isRequest && conversation.preview.kind === 'order';
+    case 'requests':
+      return conversation.isRequest === true;
+    case 'archived':
+      return conversation.isArchived === true;
   }
 }
 
@@ -44,10 +48,13 @@ export function filterConversations(
 
 /** How many conversations each built-in filter would show. */
 export function countByFilter(conversations: readonly ConversationSummary[]): Record<ConversationFilterId, number> {
+  const active = conversations.filter((c) => !c.isArchived && !c.isRequest);
   return {
-    all: conversations.length,
-    unread: conversations.filter(isUnread).length,
-    orders: conversations.filter((conversation) => conversation.preview.kind === 'order').length,
+    all: active.length,
+    unread: active.filter(isUnread).length,
+    orders: active.filter((c) => c.preview.kind === 'order').length,
+    requests: conversations.filter((c) => c.isRequest === true).length,
+    archived: conversations.filter((c) => c.isArchived === true).length,
   };
 }
 
@@ -58,6 +65,8 @@ export type ConversationEvent =
   | { type: 'mark-read'; conversationId: string }
   | { type: 'toggle-pin'; conversationId: string }
   | { type: 'toggle-mute'; conversationId: string }
+  | { type: 'toggle-archive'; conversationId: string }
+  | { type: 'accept-request'; conversationId: string }
   | { type: 'delete'; conversationId: string };
 
 /** Pure reducer over the conversation list. Unknown ids are no-ops. */
@@ -82,6 +91,10 @@ export function conversationsReducer(
         return { ...conversation, isPinned: !conversation.isPinned };
       case 'toggle-mute':
         return { ...conversation, isMuted: !conversation.isMuted };
+      case 'toggle-archive':
+        return { ...conversation, isArchived: !conversation.isArchived };
+      case 'accept-request':
+        return { ...conversation, isRequest: false };
     }
   });
 }

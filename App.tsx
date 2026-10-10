@@ -6,19 +6,32 @@ import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { Moon, Sun } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatText, ThemeProvider, darkTheme, lightTheme, useTheme, useThemedStyles, type Theme } from './src';
+import {
+  ChatText,
+  NotificationProvider,
+  ThemeProvider,
+  darkTheme,
+  lightTheme,
+  useInAppNotification,
+  useTheme,
+  useThemedStyles,
+  type Theme,
+} from './src';
 import { ChatListScreen } from './src/screens/ChatListScreen';
 import { ChatPlaygroundScreen } from './src/screens/ChatPlaygroundScreen';
-import { ComponentGalleryScreen } from './src/screens/ComponentGalleryScreen';
+import { DEFAULT_SCENARIO_ID } from './src/mocks/scenarios';
+import { ComponentGalleryScreen, type GalleryTarget } from './src/screens/ComponentGalleryScreen';
+import { StatesIndexScreen } from './src/screens/StatesIndexScreen';
 
-type Screen = 'gallery' | 'chats' | 'playground';
+type Screen = 'states' | 'gallery' | 'chats' | 'playground';
 
 const SCREENS: readonly { id: Screen; label: string }[] = [
+  { id: 'states', label: 'States' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'chats', label: 'Chats' },
   { id: 'playground', label: 'Playground' },
@@ -29,11 +42,25 @@ interface DemoShellProps {
   onToggleTheme: () => void;
 }
 
-function DemoShell({ isDark, onToggleTheme }: DemoShellProps) {
+interface DemoShellContentProps extends DemoShellProps {
+  screen: Screen;
+  setScreen: (screen: Screen) => void;
+}
+
+function DemoShellContent({ screen, setScreen, isDark, onToggleTheme }: DemoShellContentProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const [screen, setScreen] = useState<Screen>('gallery');
+  const { setActiveConversationId } = useInAppNotification();
+  // Lifted here so the States page can open the gallery or the playground at a particular state.
+  const [galleryTarget, setGalleryTarget] = useState<GalleryTarget>({ category: 'commerce' });
+  const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO_ID);
+
+  // Suppress banners for Maya's chat when actively on Playground screen
+  useEffect(() => {
+    setActiveConversationId(screen === 'playground' ? 'conv-maya' : null);
+  }, [screen, setActiveConversationId]);
+
   const ThemeIcon = isDark ? Sun : Moon;
 
   return (
@@ -68,10 +95,38 @@ function DemoShell({ isDark, onToggleTheme }: DemoShellProps) {
           <ThemeIcon size={20} color={colors.textPrimary} strokeWidth={1.75} />
         </Pressable>
       </View>
-      {screen === 'gallery' ? <ComponentGalleryScreen /> : null}
+      {screen === 'states' ? (
+        <StatesIndexScreen
+          onOpenScenario={(id) => {
+            setScenarioId(id);
+            setScreen('playground');
+          }}
+          onOpenGallery={(target) => {
+            setGalleryTarget(target);
+            setScreen('gallery');
+          }}
+          onOpenChats={() => setScreen('chats')}
+        />
+      ) : null}
+      {screen === 'gallery' ? <ComponentGalleryScreen target={galleryTarget} onChangeTarget={setGalleryTarget} /> : null}
       {screen === 'chats' ? <ChatListScreen onOpenConversation={() => setScreen('playground')} /> : null}
-      {screen === 'playground' ? <ChatPlaygroundScreen /> : null}
+      {screen === 'playground' ? <ChatPlaygroundScreen scenarioId={scenarioId} onChangeScenario={setScenarioId} /> : null}
     </View>
+  );
+}
+
+function DemoShell({ isDark, onToggleTheme }: DemoShellProps) {
+  const [screen, setScreen] = useState<Screen>('states');
+
+  return (
+    <NotificationProvider onOpenConversation={() => setScreen('playground')}>
+      <DemoShellContent
+        screen={screen}
+        setScreen={setScreen}
+        isDark={isDark}
+        onToggleTheme={onToggleTheme}
+      />
+    </NotificationProvider>
   );
 }
 

@@ -21,6 +21,19 @@ function useAccent(tone: Tone | undefined) {
   return getToneColors(colors, tone ?? bubble.tone);
 }
 
+/** Hairline colour for rules inside a bubble. Incoming bubbles are already grey, so theirs is a translucent overlay. */
+export function useRuleColor(): string {
+  const { colors } = useTheme();
+  const { direction } = useBubble();
+  return direction === 'incoming' ? colors.surfaceOverlay : colors.outline;
+}
+
+/** Hairline between the sections of a commerce card. */
+export function CommerceRule() {
+  const styles = useThemedStyles(createStyles);
+  return <View style={[styles.rule, { backgroundColor: useRuleColor() }]} />;
+}
+
 /* ------------------------------ Card header ------------------------------- */
 
 export interface CommerceCardHeaderProps {
@@ -105,7 +118,7 @@ export function OrderItemRow({ item, formatMoney }: OrderItemRowProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.item}>
-      <ChatText variant="titleSmall" numberOfLines={1}>
+      <ChatText variant="titleSmall" numberOfLines={2}>
         {item.name}
       </ChatText>
       <PriceComparison
@@ -123,13 +136,13 @@ export interface OrderItemListProps {
   /** Total line items in the order; shown in the link when larger than `items`. */
   totalItemCount?: number;
   formatMoney?: MoneyFormatter;
-  /** Renders the "View All Items" link. */
+  /** Renders the "View All Items" link when some items are not listed. */
   onViewAll?: () => void;
 }
 
 export function OrderItemList({ items, totalItemCount, formatMoney, onViewAll }: OrderItemListProps) {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const accent = useAccent(undefined);
   const hiddenCount = Math.max(0, (totalItemCount ?? items.length) - items.length);
 
   return (
@@ -137,18 +150,18 @@ export function OrderItemList({ items, totalItemCount, formatMoney, onViewAll }:
       {items.map((item) => (
         <OrderItemRow key={item.id} item={item} formatMoney={formatMoney} />
       ))}
-      {onViewAll ? (
+      {onViewAll && hiddenCount > 0 ? (
         <Pressable
           onPress={onViewAll}
           hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={hiddenCount > 0 ? `View all items, ${hiddenCount} more` : 'View all items'}
+          accessibilityLabel={`View all items, ${hiddenCount} more`}
           style={({ pressed }) => [styles.inlineRow, styles.hug, pressed && styles.pressed]}
         >
-          <ChatText variant="titleSmall" color="textSecondary">
-            {hiddenCount > 0 ? `View All Items (+${hiddenCount})` : 'View All Items'}
+          <ChatText variant="labelMedium" style={{ color: accent.foreground }}>
+            View All Items (+{hiddenCount})
           </ChatText>
-          <ChevronRight size={20} color={colors.textSecondary} strokeWidth={2} />
+          <ChevronRight size={16} color={accent.foreground} strokeWidth={2.25} />
         </Pressable>
       ) : null}
     </View>
@@ -163,11 +176,19 @@ export interface OrderSummaryProps {
   formatMoney?: MoneyFormatter;
 }
 
-export function OrderSummary({ total, label = 'Total:', formatMoney = defaultFormatMoney }: OrderSummaryProps) {
+/** The order total as a row: label on the left, amount on the right. */
+export function OrderSummary({ total, label = 'Total', formatMoney = defaultFormatMoney }: OrderSummaryProps) {
+  const styles = useThemedStyles(createStyles);
+  const amount = formatMoney(total);
   return (
-    <ChatText variant="bodySmall" color="textSecondary">
-      {label} <ChatText variant="titleSmall">{formatMoney(total)}</ChatText>
-    </ChatText>
+    <View style={styles.summaryRow} accessible accessibilityLabel={`${label} ${amount}`}>
+      <ChatText variant="bodySmall" color="textSecondary">
+        {label}
+      </ChatText>
+      <ChatText variant="title" style={styles.shrink}>
+        {amount}
+      </ChatText>
+    </View>
   );
 }
 
@@ -181,8 +202,8 @@ export function CommerceNote({ text }: CommerceNoteProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.topRow} accessible accessibilityLabel={`Note: ${text}`}>
-      <FileText size={20} color={colors.textSecondary} strokeWidth={1.75} />
+    <View style={styles.note} accessible accessibilityLabel={`Note: ${text}`}>
+      <FileText size={16} color={colors.textSecondary} strokeWidth={2} style={styles.noteIcon} />
       <ChatText variant="bodySmall" color="textSecondary" style={styles.fill}>
         {text}
       </ChatText>
@@ -365,8 +386,21 @@ const createStyles = (theme: Theme) =>
     pressed: { opacity: 0.6 },
     struck: { textDecorationLine: 'line-through' },
     priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm },
-    item: { gap: theme.spacing.sm },
-    itemList: { gap: theme.spacing.md },
+    rule: { height: StyleSheet.hairlineWidth * 2 },
+    item: { gap: theme.spacing.xs },
+    itemList: { gap: theme.spacing.lg },
+    summaryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.lg,
+    },
+    note: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+    },
+    noteIcon: { marginTop: theme.spacing.xxs },
     reference: {
       borderStartWidth: 2,
       borderRadius: theme.radius.md,

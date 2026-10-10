@@ -14,7 +14,7 @@ import {
   type ImageAsset,
   type Theme,
 } from '..';
-import { PARTICIPANTS } from '../mocks/fixtures';
+import { MAYA, PARTICIPANTS } from '../mocks/fixtures';
 import {
   GALLERY_CATEGORIES,
   GALLERY_MESSAGES,
@@ -27,6 +27,7 @@ import { ChatListShowcase } from './gallery/ChatListShowcase';
 import { SharedShowcase } from './gallery/SharedShowcase';
 import { CallbackToast, useCallbackToast } from './shared/CallbackToast';
 import { DemoMessageMenu } from './shared/DemoMessageMenu';
+import { DemoOrderSheets, type OrderSheetTarget } from './shared/DemoOrderSheets';
 import { demoReplyCaption } from './shared/replyCaption';
 import { useDemoActionHandler, type MenuTarget } from './shared/useDemoActions';
 
@@ -43,11 +44,25 @@ function resolveSpecimenItems(specimen: GallerySpecimen, byId: ReadonlyMap<strin
   });
 }
 
+export interface GalleryTarget {
+  category: GalleryCategory;
+  /** Specimen to scroll to within the category. */
+  specimenId?: string;
+}
+
+export interface ComponentGalleryScreenProps {
+  /** Where the gallery is showing. Change it to jump to a category or a specimen. */
+  target: GalleryTarget;
+  onChangeTarget: (target: GalleryTarget) => void;
+}
+
 /** Interactive explorer: every message type and shared primitive, grouped by category. */
-export function ComponentGalleryScreen() {
+export function ComponentGalleryScreen({ target, onChangeTarget }: ComponentGalleryScreenProps) {
   const styles = useThemedStyles(createStyles);
-  const [category, setCategory] = useState<GalleryCategory>('commerce');
+  const { category, specimenId } = target;
   const [menuTarget, setMenuTarget] = useState<MenuTarget>();
+  const [orderSheet, setOrderSheet] = useState<OrderSheetTarget>();
+  const [reportId, setReportId] = useState<string>();
   const { messages, dispatch } = useChatMessages(GALLERY_MESSAGES);
   const { message: toast, notify } = useCallbackToast();
   const listRef = useRef<FlatList<GallerySpecimen>>(null);
@@ -75,17 +90,48 @@ export function ComponentGalleryScreen() {
     dispatch,
     notify,
     onOpenMenu: setMenuTarget,
+    onOpenOrderSheet: setOrderSheet,
+    onReportMessage: setReportId,
     onReply: (messageId) => notify(`Reply to ${messageId} — try it in the Playground`),
   });
 
   const selectCategory = (next: GalleryCategory) => {
-    setCategory(next);
+    onChangeTarget({ category: next });
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
+  // Arriving with a specimen in the target scrolls it to the top. Rows have no fixed
+  // height, so the offset is the sum of the measured specimens above it.
+  const specimenHeights = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!specimenId || category === 'shared' || category === 'chat-list') return;
+    const specimens = GALLERY_SPECIMENS[category];
+    const index = specimens.findIndex((specimen) => specimen.id === specimenId);
+    if (index <= 0) return;
+    // Wait a beat so the rows above have been laid out.
+    const timer = setTimeout(() => {
+      const offset = specimens
+        .slice(0, index)
+        .reduce((sum, specimen) => sum + (specimenHeights.current.get(specimen.id) ?? 0), 0);
+      listRef.current?.scrollToOffset({ offset, animated: false });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [category, specimenId]);
+
   const renderSpecimen = useCallback<ListRenderItem<GallerySpecimen>>(
     ({ item: specimen }) => (
-      <View style={styles.specimen}>
+      <View
+        style={styles.specimen}
+        onLayout={(event) => specimenHeights.current.set(specimen.id, event.nativeEvent.layout.height)}
+      >
+        {specimen.section ? (
+          <View style={styles.section} accessibilityRole="header">
+            <ChatText variant="title">{specimen.section.title}</ChatText>
+            <ChatText variant="bodySmall" color="textSecondary">
+              {specimen.section.description}
+            </ChatText>
+          </View>
+        ) : null}
         <View style={styles.specimenHeader}>
           <ChatText variant="titleSmall">{specimen.title}</ChatText>
           {specimen.description ? (
@@ -143,7 +189,8 @@ export function ComponentGalleryScreen() {
 
       {category === 'shared' || category === 'chat-list' ? (
         <ScrollView contentContainerStyle={styles.listContent}>
-          {category === 'shared' ? <SharedShowcase notify={notify} /> : <ChatListShowcase notify={notify} />}
+          {category === 'shared' ? <SharedShowcase notify={notify} /> : null}
+          {category === 'chat-list' ? <ChatListShowcase notify={notify} /> : null}
         </ScrollView>
       ) : (
         <FlatList
@@ -152,7 +199,7 @@ export function ComponentGalleryScreen() {
           keyExtractor={(specimen) => specimen.id}
           renderItem={renderSpecimen}
           contentContainerStyle={styles.listContent}
-          initialNumToRender={4}
+          initialNumToRender={GALLERY_SPECIMENS[category].length}
           windowSize={21}
         />
       )}
@@ -160,10 +207,21 @@ export function ComponentGalleryScreen() {
       <DemoMessageMenu
         message={menuTarget ? byId.get(menuTarget.messageId) : undefined}
         anchor={menuTarget?.anchor}
+        reportTarget={reportId ? byId.get(reportId) : undefined}
+        onChangeReportTarget={(message) => setReportId(message?.id)}
+        reportName={MAYA.name}
         dispatch={dispatch}
         notify={notify}
         onClose={() => setMenuTarget(undefined)}
         onReply={(message) => notify(`Reply to ${message.id} — try it in the Playground`)}
+      />
+      <DemoOrderSheets
+        target={orderSheet}
+        message={orderSheet ? byId.get(orderSheet.messageId) : undefined}
+        onAction={onAction}
+        dispatch={dispatch}
+        notify={notify}
+        onClose={() => setOrderSheet(undefined)}
       />
       <MediaViewer
         visible={viewer !== undefined}
@@ -195,7 +253,14 @@ const createStyles = (theme: Theme) =>
     tabSelected: { backgroundColor: theme.colors.accentPrimary },
     pressed: { opacity: 0.7 },
     listContent: { paddingTop: theme.spacing.xl, paddingBottom: 96 },
-    specimen: { marginBottom: theme.spacing.xxl },
+    // Padding, not margin, so a specimen's measured height includes the gap below it.
+    specimen: { paddingBottom: theme.spacing.xxl },
+    section: {
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.xl,
+      gap: theme.spacing.xxs,
+    },
     specimenHeader: { paddingHorizontal: theme.spacing.xl, paddingBottom: theme.spacing.md, gap: theme.spacing.xxs },
     stage: {
       backgroundColor: theme.colors.background,

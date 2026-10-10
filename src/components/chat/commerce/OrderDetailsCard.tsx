@@ -31,8 +31,8 @@ export interface OrderDetailsCardProps {
 
 /**
  * Shared layout for the item-list cards (order request, order confirmation,
- * offer review): header, items, total and notes. The outcome notice and
- * actions come from `CommerceMessageCard`.
+ * offer review): header, items, notes, then the total directly above the
+ * decision. The outcome notice and actions come from `CommerceMessageCard`.
  */
 export function OrderDetailsCard({
   title,
@@ -63,8 +63,8 @@ export function OrderDetailsCard({
         formatMoney={formatMoney}
         onViewAll={onAction ? () => void onAction('view-all-items') : undefined}
       />
-      <OrderSummary total={order.total} formatMoney={formatMoney} />
       {order.notes ? <CommerceNote text={order.notes} /> : null}
+      <OrderSummary total={order.total} formatMoney={formatMoney} />
     </CommerceMessageCard>
   );
 }

@@ -35,18 +35,46 @@ export interface ConversationSummary {
   isPinned?: boolean;
   /** Muted conversations show a muted icon and a de-emphasised unread badge. */
   isMuted?: boolean;
+  /** Archived conversations are tucked away from the main list. */
+  isArchived?: boolean;
+  /** Unknown senders (message requests). */
+  isRequest?: boolean;
 }
 
 /** Built-in chat-list filters. */
-export type ConversationFilterId = 'all' | 'unread' | 'orders';
+export type ConversationFilterId = 'all' | 'unread' | 'orders' | 'requests' | 'archived';
 
 /** Entries of the conversation long-press sheet. */
 export type ConversationActionId =
   | 'toggle-read'
   | 'toggle-pin'
   | 'toggle-mute'
+  | 'toggle-archive'
   | 'view-profile'
   | 'view-order-history'
   | 'report'
   | 'block'
   | 'delete';
+
+export interface Contact {
+  id: string;
+  name: string;
+  avatarUri?: string;
+  phone?: string;
+  status?: string;
+  isOnline?: boolean;
+}
+
+export interface GroupMember {
+  participant: Participant;
+  role: 'admin' | 'member';
+}
+
+export interface GroupDetails {
+  id: string;
+  name: string;
+  avatarUri?: string;
+  description?: string;
+  createdAt: string;
+  members: GroupMember[];
+}

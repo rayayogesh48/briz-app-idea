@@ -62,6 +62,15 @@ export const CONVERSATIONS: ConversationSummary[] = [
     id: 'conv-new-road',
     participant: { id: 'newroad', name: 'New Road Accessories and Repair Centre', avatarUri: 'https://i.pravatar.cc/120?img=60' },
     preview: { kind: 'text', text: 'We can have the screen protector fitted by tomorrow afternoon if that works.' },
+    isArchived: true,
     updatedAt: '2026-08-27T15:10:00',
+  },
+  {
+    id: 'conv-request-nitesh',
+    participant: { id: 'nitesh', name: 'Nitesh Electronics', avatarUri: 'https://i.pravatar.cc/120?img=22' },
+    preview: { kind: 'text', text: 'Hello, do you accept wholesale supply orders?' },
+    isRequest: true,
+    unreadCount: 1,
+    updatedAt: '2026-08-26T11:00:00',
   },
 ];

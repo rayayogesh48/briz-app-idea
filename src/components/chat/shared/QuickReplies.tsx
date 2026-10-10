@@ -10,12 +10,14 @@ export interface QuickRepliesProps {
   replies: readonly string[];
   /** Called with the chosen reply. Send it, or place it in the composer. */
   onSelect: (reply: string) => void;
+  /** Opens the saved replies manager sheet. */
+  onOpenMore?: () => void;
 }
 
 /** One-tap suggested replies above the composer. Renders nothing when empty. */
-export function QuickReplies({ replies, onSelect }: QuickRepliesProps) {
+export function QuickReplies({ replies, onSelect, onOpenMore }: QuickRepliesProps) {
   const styles = useThemedStyles(createStyles);
-  if (replies.length === 0) return null;
+  if (replies.length === 0 && !onOpenMore) return null;
 
   return (
     <ScrollView
@@ -25,6 +27,22 @@ export function QuickReplies({ replies, onSelect }: QuickRepliesProps) {
       contentContainerStyle={styles.content}
       style={styles.strip}
     >
+      {onOpenMore ? (
+        <Pressable
+          onPress={() => {
+            triggerHaptic('selection');
+            onOpenMore();
+          }}
+          hitSlop={{ top: 4, bottom: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel="Saved replies"
+          style={({ pressed }) => [styles.chip, styles.moreChip, pressed && styles.pressed]}
+        >
+          <ChatText variant="labelSmall" color="accentPrimary" numberOfLines={1}>
+            Saved ⚡
+          </ChatText>
+        </Pressable>
+      ) : null}
       {replies.map((reply) => (
         <Pressable
           key={reply}
@@ -58,6 +76,11 @@ const createStyles = (theme: Theme) =>
       borderWidth: theme.layout.borderWidth,
       borderColor: theme.colors.accentPrimary,
       backgroundColor: theme.colors.accentPrimaryContainer,
+    },
+    moreChip: {
+      borderStyle: 'dashed',
+      backgroundColor: theme.colors.surfaceDim,
+      borderColor: theme.colors.outline,
     },
     pressed: { opacity: 0.6 },
   });

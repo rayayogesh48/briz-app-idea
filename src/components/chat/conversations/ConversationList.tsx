@@ -30,6 +30,7 @@ export interface ConversationListProps {
   onToggleRead?: ConversationCallback;
   onTogglePin?: ConversationCallback;
   onToggleMute?: ConversationCallback;
+  onToggleArchive?: ConversationCallback;
   onDelete?: ConversationCallback;
 
   showSearch?: boolean;
@@ -67,6 +68,7 @@ export function ConversationList({
   onToggleRead,
   onTogglePin,
   onToggleMute,
+  onToggleArchive,
   onDelete,
   showSearch = true,
   showFilters = true,
@@ -88,12 +90,19 @@ export function ConversationList({
 
   const filterOptions = useMemo<FilterChipOption<ConversationFilterId>[]>(() => {
     const counts = countByFilter(conversations);
-    return [
+    const options: FilterChipOption<ConversationFilterId>[] = [
       { id: 'all', label: 'All' },
       { id: 'unread', label: 'Unread', count: counts.unread },
       { id: 'orders', label: 'Orders', count: counts.orders },
     ];
-  }, [conversations]);
+    if (counts.requests > 0 || filter === 'requests') {
+      options.push({ id: 'requests', label: 'Requests', count: counts.requests });
+    }
+    if (counts.archived > 0 || filter === 'archived') {
+      options.push({ id: 'archived', label: 'Archived', count: counts.archived });
+    }
+    return options;
+  }, [conversations, filter]);
 
   const handleSwipeChange = useCallback((conversation: ConversationSummary, side: SwipeSide | null) => {
     setSwipe((current) => {
@@ -108,6 +117,7 @@ export function ConversationList({
       <ConversationListItem
         conversation={item}
         formatTime={formatTime}
+        highlightQuery={query}
         swipeOpenSide={swipe?.id === item.id ? swipe.side : null}
         onSwipeOpenSideChange={handleSwipeChange}
         onPress={onOpen}
@@ -115,10 +125,11 @@ export function ConversationList({
         onToggleRead={onToggleRead}
         onTogglePin={onTogglePin}
         onToggleMute={onToggleMute}
+        onToggleArchive={onToggleArchive}
         onDelete={onDelete}
       />
     ),
-    [formatTime, handleSwipeChange, onDelete, onLongPress, onOpen, onToggleMute, onTogglePin, onToggleRead, swipe],
+    [formatTime, handleSwipeChange, onDelete, onLongPress, onOpen, onToggleArchive, onToggleMute, onTogglePin, onToggleRead, query, swipe],
   );
 
   const isNarrowed = query.trim().length > 0 || filter !== 'all';
@@ -145,7 +156,11 @@ export function ConversationList({
         ? ["You're all caught up", 'No unread conversations.']
         : filter === 'orders'
           ? ['No order conversations', 'Chats about orders will appear here.']
-          : [emptyTitle, emptyMessage];
+          : filter === 'requests'
+            ? ['No message requests', 'Message requests will appear here.']
+            : filter === 'archived'
+              ? ['No archived chats', 'Archived conversations will appear here.']
+              : [emptyTitle, emptyMessage];
     return (
       <View style={styles.empty}>
         <ChatText variant="titleSmall">{title}</ChatText>

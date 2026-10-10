@@ -1,4 +1,4 @@
-import { Copy, CornerUpLeft, Forward, Pencil, Pin, SmilePlus, Trash2, type LucideIcon } from 'lucide-react-native';
+import { CheckSquare, Copy, CornerUpLeft, Flag, Forward, Info, Pencil, Pin, Plus, SmilePlus, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -26,6 +26,9 @@ const MENU_ACTIONS: Record<MessageMenuActionId, MenuActionMeta> = {
   pin: { label: 'Pin', icon: Pin },
   react: { label: 'Add reaction', icon: SmilePlus },
   edit: { label: 'Edit', icon: Pencil },
+  info: { label: 'Message info', icon: Info },
+  select: { label: 'Select messages', icon: CheckSquare },
+  report: { label: 'Report', icon: Flag, destructive: true },
   delete: { label: 'Delete', icon: Trash2, destructive: true },
 };
 
@@ -50,6 +53,7 @@ export interface MessageActionsProps {
   insets?: { top: number; bottom: number };
   onSelectAction: (action: MessageMenuActionId) => void;
   onSelectReaction?: (emoji: string) => void;
+  onOpenFullEmojiPicker?: () => void;
   onClose: () => void;
 }
 
@@ -74,6 +78,7 @@ export function MessageActions({
   insets,
   onSelectAction,
   onSelectReaction,
+  onOpenFullEmojiPicker,
   onClose,
 }: MessageActionsProps) {
   const { colors } = useTheme();
@@ -167,6 +172,20 @@ export function MessageActions({
                 </Pressable>
               );
             })}
+            {onOpenFullEmojiPicker ? (
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('selection');
+                  onOpenFullEmojiPicker();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="More reactions"
+                testID="message-reaction-more"
+                style={({ pressed }) => [styles.reaction, pressed && styles.reactionPressed]}
+              >
+                <Plus size={20} color={colors.textSecondary} strokeWidth={2} />
+              </Pressable>
+            ) : null}
           </Animated.View>
         ) : null}
 

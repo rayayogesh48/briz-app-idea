@@ -39,6 +39,8 @@ const ALL_TYPES: MessageType[] = [
   'order-status',
   'order-timeline',
   'product',
+  'order-receipt',
+  'rating-prompt',
   'call-event',
   'system-notice',
 ];
@@ -66,7 +68,8 @@ describe('MessageRenderer routing', () => {
   });
 
   it('renders type-specific content', async () => {
-    await renderMessage(<MessageRenderer message={sample('order-request')} />);
+    const withProposal = SAMPLES.find((message) => message.type === 'order-request' && message.payload.orderId === '12')!;
+    await renderMessage(<MessageRenderer message={withProposal} />);
     expect(screen.getByText('Order Request #12')).toBeTruthy();
     expect(screen.getByText('Proposed')).toBeTruthy();
     expect(screen.getByText('Rs. 300')).toBeTruthy();
@@ -112,7 +115,7 @@ describe('message actions', () => {
     await fireEvent.press(screen.getByTestId('commerce-action-review-order'));
 
     expect(actions).toEqual([
-      { type: 'commerce-action', messageId: message.id, orderId: '12', actionId: 'review-order' },
+      { type: 'commerce-action', messageId: message.id, orderId: '18', actionId: 'review-order' },
     ]);
   });
 

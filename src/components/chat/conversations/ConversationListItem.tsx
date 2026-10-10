@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   BellOff,
   FileText,
   Image as ImageIcon,
@@ -53,8 +55,12 @@ export interface ConversationListItemProps {
   onTogglePin?: ConversationCallback;
   /** Swipe left reveals "Mute / Unmute". */
   onToggleMute?: ConversationCallback;
+  /** Swipe left reveals "Archive / Unarchive". */
+  onToggleArchive?: ConversationCallback;
   /** Swipe left reveals "Delete". */
   onDelete?: ConversationCallback;
+  /** Search term to highlight in participant name and preview text. */
+  highlightQuery?: string;
   /** Which side's actions are revealed. Control it to keep one row open at a time. */
   swipeOpenSide?: SwipeSide | null;
   onSwipeOpenSideChange?: (conversation: ConversationSummary, side: SwipeSide | null) => void;
@@ -97,7 +103,9 @@ function ConversationListItemComponent({
   onToggleRead,
   onTogglePin,
   onToggleMute,
+  onToggleArchive,
   onDelete,
+  highlightQuery,
   swipeOpenSide = null,
   onSwipeOpenSideChange,
   formatTime = formatConversationTime,
@@ -145,6 +153,7 @@ function ConversationListItemComponent({
     ...(onToggleRead ? [{ name: 'toggle-read', label: unread ? 'Mark as read' : 'Mark as unread' }] : []),
     ...(onTogglePin ? [{ name: 'toggle-pin', label: isPinned ? 'Unpin' : 'Pin' }] : []),
     ...(onToggleMute ? [{ name: 'toggle-mute', label: isMuted ? 'Unmute' : 'Mute' }] : []),
+    ...(onToggleArchive ? [{ name: 'toggle-archive', label: conversation.isArchived ? 'Unarchive' : 'Archive' }] : []),
     ...(onDelete ? [{ name: 'delete', label: 'Delete conversation' }] : []),
   ];
   const accessibilityHandlers: Record<string, ConversationCallback | undefined> = {
@@ -152,7 +161,30 @@ function ConversationListItemComponent({
     'toggle-read': onToggleRead,
     'toggle-pin': onTogglePin,
     'toggle-mute': onToggleMute,
+    'toggle-archive': onToggleArchive,
     delete: onDelete,
+  };
+
+  const renderHighlighted = (text: string) => {
+    const needle = highlightQuery?.trim().toLowerCase();
+    if (!needle) return text;
+    const lower = text.toLowerCase();
+    const index = lower.indexOf(needle);
+    if (index === -1) return text;
+
+    const before = text.slice(0, index);
+    const matched = text.slice(index, index + needle.length);
+    const after = text.slice(index + needle.length);
+
+    return (
+      <>
+        {before}
+        <ChatText style={{ backgroundColor: colors.accentPrimaryContainer, color: colors.accentPrimary, fontWeight: '700' }}>
+          {matched}
+        </ChatText>
+        {after}
+      </>
+    );
   };
 
   const row = (
@@ -193,7 +225,7 @@ function ConversationListItemComponent({
         <View style={styles.text}>
           <View style={styles.nameRow}>
             <ChatText variant="title" numberOfLines={1} style={styles.name}>
-              {participant.name}
+              {renderHighlighted(participant.name)}
             </ChatText>
             {isPinned ? <Pin size={14} color={colors.textSecondary} strokeWidth={2} /> : null}
           </View>
@@ -213,7 +245,7 @@ function ConversationListItemComponent({
                 </ChatText>
               ) : null}
               {showsOwnStatus ? 'You: ' : null}
-              {previewText}
+              {renderHighlighted(previewText)}
             </ChatText>
             <View style={styles.dot} />
             <ChatText
@@ -276,6 +308,16 @@ function ConversationListItemComponent({
     ) : null,
   ].filter(Boolean);
   const trailingActions = [
+    onToggleArchive ? (
+      <SwipeAction
+        key="archive"
+        label={conversation.isArchived ? 'Unarchive' : 'Archive'}
+        icon={conversation.isArchived ? ArchiveRestore : Archive}
+        tone="neutral"
+        onPress={quick(onToggleArchive)}
+        testID={`conversation-archive-${id}`}
+      />
+    ) : null,
     onToggleMute ? (
       <SwipeAction
         key="mute"

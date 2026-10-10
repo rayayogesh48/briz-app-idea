@@ -10,13 +10,15 @@ export interface MessageReactionsProps {
   reactions: readonly Reaction[];
   /** Toggles the current user's reaction for the pressed emoji. */
   onToggle?: (emoji: string) => void;
+  /** Long-pressing or tapping details opens who reacted with what. */
+  onPressDetails?: () => void;
   align?: 'start' | 'end';
 }
 
 const PILL_HEIGHT = 28;
 
 /** Row of emoji reaction pills. The current user's reactions are outlined and announced as selected. */
-export function MessageReactions({ reactions, onToggle, align = 'start' }: MessageReactionsProps) {
+export function MessageReactions({ reactions, onToggle, onPressDetails, align = 'start' }: MessageReactionsProps) {
   const { colors, layout } = useTheme();
   const styles = useThemedStyles(createStyles);
   const visible = reactions.filter((reaction) => reaction.count > 0);
@@ -31,11 +33,19 @@ export function MessageReactions({ reactions, onToggle, align = 'start' }: Messa
         return (
           <Pressable
             key={reaction.emoji}
-            disabled={!onToggle}
+            disabled={!onToggle && !onPressDetails}
             onPress={() => {
               triggerHaptic('selection');
               onToggle?.(reaction.emoji);
             }}
+            onLongPress={
+              onPressDetails
+                ? () => {
+                    triggerHaptic('impact');
+                    onPressDetails();
+                  }
+                : undefined
+            }
             hitSlop={{ top: slop, bottom: slop, left: 2, right: 2 }}
             accessibilityRole="button"
             accessibilityState={{ selected: mine }}

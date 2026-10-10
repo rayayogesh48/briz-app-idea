@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   Ban,
   BellOff,
   Info,
@@ -42,6 +44,9 @@ export function getConversationActions({
         conversation.isMuted
           ? { id: 'toggle-mute', label: 'Unmute', icon: Volume2 }
           : { id: 'toggle-mute', label: 'Mute Notifications', icon: BellOff },
+        conversation.isArchived
+          ? { id: 'toggle-archive', label: 'Unarchive Chat', icon: ArchiveRestore }
+          : { id: 'toggle-archive', label: 'Archive Chat', icon: Archive },
       ]
     : [];
 

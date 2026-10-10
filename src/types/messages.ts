@@ -231,7 +231,7 @@ export interface PaymentPayload {
 
 export type ActionCardIcon = 'bell' | 'package' | 'truck' | 'calendar' | 'wallet' | 'info' | 'lock';
 
-export type ActionButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerGhost';
+export type ActionButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerGhost' | 'plain';
 
 export interface CardActionConfig {
   id: string;
@@ -278,7 +278,8 @@ export type CommerceActionId =
   | 'modify-order'
   | 'cancel-order'
   | 'get-directions'
-  | 'call-phone';
+  | 'call-phone'
+  | 'view-receipt';
 
 /**
  * How an order ended up (or changed). Any commerce card can carry one; it is
@@ -298,7 +299,6 @@ export interface CommerceActionConfig {
   id: CommerceActionId;
   /** Overrides the default label for this action. */
   label?: string;
-  variant?: ActionButtonVariant;
   disabled?: boolean;
 }
 
@@ -383,6 +383,34 @@ export interface ProductPayload {
   actions?: CardActionConfig[];
 }
 
+/** Official receipt or invoice card for a completed / paid order. */
+export interface OrderReceiptPayload {
+  orderId: string;
+  invoiceNumber: string;
+  date: string;
+  items: OrderItem[];
+  subtotal: Money;
+  discount?: Money;
+  tax?: Money;
+  total: Money;
+  paymentMethod: string;
+  paymentStatus?: 'paid' | 'pending' | 'refunded';
+  notes?: string;
+  actions?: CommerceActionConfig[];
+}
+
+/** Prompt for rating and review after an order has been picked up or delivered. */
+export interface RatingPromptPayload {
+  orderId: string;
+  storeName: string;
+  title?: string;
+  rating?: number;
+  tags?: string[];
+  selectedTags?: string[];
+  feedback?: string;
+  submitted?: boolean;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  System-style messages                                                     */
 /* -------------------------------------------------------------------------- */
@@ -435,6 +463,8 @@ export type OfferReviewMessageData = MessageBase<'offer-review', OfferReviewPayl
 export type OrderStatusMessageData = MessageBase<'order-status', OrderStatusPayload>;
 export type OrderTimelineMessageData = MessageBase<'order-timeline', OrderTimelinePayload>;
 export type ProductMessageData = MessageBase<'product', ProductPayload>;
+export type OrderReceiptMessageData = MessageBase<'order-receipt', OrderReceiptPayload>;
+export type RatingPromptMessageData = MessageBase<'rating-prompt', RatingPromptPayload>;
 export type CallEventMessageData = MessageBase<'call-event', CallEventPayload>;
 export type SystemNoticeMessageData = MessageBase<'system-notice', SystemNoticePayload>;
 
@@ -467,6 +497,8 @@ export type ChatMessage =
   | OrderStatusMessageData
   | OrderTimelineMessageData
   | ProductMessageData
+  | OrderReceiptMessageData
+  | RatingPromptMessageData
   | CallEventMessageData
   | SystemNoticeMessageData;
 

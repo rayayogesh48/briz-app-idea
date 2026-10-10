@@ -1,18 +1,23 @@
 import type { ChatMessage, DateDividerItem, UnreadDividerItem } from '../types/messages';
 import {
+  asSentRequest,
   offerModifiedBySeller,
   offerReview,
   orderConfirmation,
   orderConfirmationCancelled,
+  orderConfirmationForCustomer,
+  orderConfirmationModified,
   orderConfirmationViewOnly,
   orderConfirmedStatus,
   orderDeliveredStatus,
+  orderPickedUpStatus,
   orderReadyStatus,
-  orderRequestAcceptDecline,
   orderRequestAccepted,
   orderRequestDeclined,
   orderRequestDeclinedByCustomer,
   orderRequestExpired,
+  orderRequestMultipleItems,
+  orderRequestSingleItem,
   orderRequestWithProposal,
   orderTimeline,
   orderTimelineCompleted,
@@ -55,6 +60,8 @@ export interface GallerySpecimen {
   title: string;
   description?: string;
   entries: SpecimenEntry[];
+  /** Starts a new group of specimens, with a heading above this one. */
+  section?: { title: string; description: string };
   /** Compute group positions across the entries, as a conversation would. */
   grouped?: boolean;
 }
@@ -687,92 +694,120 @@ const system: GallerySpecimen[] = [
   },
 ];
 
+const sent = (id: string, time: string) => ({ ...stamp(id, 'outgoing', time), deliveryStatus: 'read' as const });
+const received = (id: string, time: string) => stamp(id, 'incoming', time);
+
+/** The order journey twice over: once as the seller sees the chat, once as the customer does. */
 const commerce: GallerySpecimen[] = [
   {
-    id: 'order-request-message',
-    title: 'OrderRequestMessage',
-    description: 'Proposed price and review / decline actions. Pressing one locks the other until it settles, then shows the outcome.',
+    id: 'seller-order-request',
+    section: {
+      title: 'Seller flow',
+      description: 'The chat as the seller sees it. The customer’s cards arrive on the left.',
+    },
+    title: '1 · Order request received',
+    description:
+      'Single item, multiple items, and a proposed price. The card only offers Review Order, which opens the review sheet with Accept and Decline.',
     entries: [
-      { ...stamp('g-ord-1', 'incoming', '15:00'), type: 'order-request', payload: orderRequestWithProposal },
-      { ...stamp('g-ord-2', 'incoming', '15:06'), type: 'order-request', payload: orderRequestAcceptDecline },
-      {
-        ...stamp('g-ord-3', 'outgoing', '15:12'),
-        deliveryStatus: 'read',
-        type: 'order-request',
-        payload: orderRequestAccepted,
-      },
-      {
-        ...stamp('g-ord-4', 'outgoing', '15:18'),
-        deliveryStatus: 'delivered',
-        type: 'order-request',
-        payload: orderRequestDeclined,
-      },
+      { ...received('g-s-req-1', '15:00'), type: 'order-request', payload: orderRequestSingleItem },
+      { ...received('g-s-req-2', '15:02'), type: 'order-request', payload: orderRequestMultipleItems },
+      { ...received('g-s-req-3', '15:04'), type: 'order-request', payload: orderRequestWithProposal },
+    ],
+  },
+  {
+    id: 'seller-order-confirmed',
+    title: '2 · Order confirmed',
+    description: 'After accepting: the price, when the customer wants pickup, and what happens next.',
+    entries: [{ ...sent('g-s-conf-1', '15:10'), type: 'order-status', payload: orderConfirmedStatus }],
+  },
+  {
+    id: 'seller-modify-order',
+    title: '3 · Modify order',
+    description: 'Modify Order opens the price editor. Once sent, the card waits on the customer.',
+    entries: [
+      { ...sent('g-s-mod-1', '15:16'), type: 'order-confirmation', payload: orderConfirmation },
+      { ...sent('g-s-mod-2', '15:18'), type: 'order-confirmation', payload: orderConfirmationModified },
+    ],
+  },
+  {
+    id: 'seller-order-completed',
+    title: '4 · Order delivered / picked up',
+    description: 'The closing card, with the price and when it happened.',
+    entries: [
+      { ...sent('g-s-done-1', '15:30'), type: 'order-status', payload: orderDeliveredStatus },
+      { ...sent('g-s-done-2', '15:32'), type: 'order-status', payload: orderPickedUpStatus },
+    ],
+  },
+  {
+    id: 'customer-order-request',
+    section: {
+      title: 'Customer flow',
+      description: 'The same journey as the customer sees it. Their own cards sit on the right.',
+    },
+    title: '1 · Order request sent',
+    description: 'Single item, multiple items, and a proposed price. Nothing to act on until the seller answers.',
+    entries: [
+      { ...sent('g-c-req-1', '15:00'), type: 'order-request', payload: asSentRequest(orderRequestSingleItem) },
+      { ...sent('g-c-req-2', '15:02'), type: 'order-request', payload: asSentRequest(orderRequestMultipleItems) },
+      { ...sent('g-c-req-3', '15:04'), type: 'order-request', payload: asSentRequest(orderRequestWithProposal) },
+    ],
+  },
+  {
+    id: 'customer-order-confirmed',
+    title: '2 · Order confirmed',
+    description: 'Pickup information from the seller: price, store, time, address and phone.',
+    entries: [
+      { ...received('g-c-conf-1', '15:10'), type: 'pickup-information', payload: pickupInformation },
+      { ...sent('g-c-conf-2', '15:12'), type: 'order-confirmation', payload: orderConfirmationForCustomer },
+    ],
+  },
+  {
+    id: 'customer-order-modified',
+    title: '3 · Seller modified the order',
+    description: 'Review Offer opens the same review sheet, where the customer accepts or declines.',
+    entries: [{ ...received('g-c-mod-1', '15:18'), type: 'offer-review', payload: offerModifiedBySeller }],
+  },
+  {
+    id: 'customer-order-completed',
+    title: '4 · Order delivered / picked up',
+    entries: [
+      { ...received('g-c-done-1', '15:30'), type: 'order-status', payload: orderDeliveredStatus },
+      { ...received('g-c-done-2', '15:32'), type: 'pickup-information', payload: pickupCompleted },
     ],
   },
   {
     id: 'order-outcomes',
+    section: { title: 'More commerce cards', description: 'Outcomes and the cards outside the main order journey.' },
     title: 'Order outcomes',
-    description:
-      'Any commerce card can carry an outcome. Final outcomes replace the buttons; "modified by seller" keeps them so the customer can respond.',
+    description: 'Any commerce card can carry an outcome. Final outcomes replace the actions.',
     entries: [
-      {
-        ...stamp('g-out-1', 'outgoing', '16:00'),
-        deliveryStatus: 'read',
-        type: 'order-request',
-        payload: orderRequestDeclinedByCustomer,
-      },
-      { ...stamp('g-out-2', 'incoming', '16:06'), type: 'offer-review', payload: offerModifiedBySeller },
-      { ...stamp('g-out-3', 'incoming', '16:12'), type: 'order-request', payload: orderRequestExpired },
-      {
-        ...stamp('g-out-4', 'outgoing', '16:18'),
-        deliveryStatus: 'read',
-        type: 'order-confirmation',
-        payload: orderConfirmationCancelled,
-      },
-      { ...stamp('g-out-5', 'incoming', '16:24'), type: 'pickup-information', payload: pickupCompleted },
-      {
-        ...stamp('g-out-6', 'outgoing', '16:30'),
-        deliveryStatus: 'read',
-        type: 'order-status',
-        payload: orderDeliveredStatus,
-      },
+      { ...sent('g-out-1', '16:00'), type: 'order-request', payload: orderRequestAccepted },
+      { ...sent('g-out-2', '16:02'), type: 'order-request', payload: orderRequestDeclined },
+      { ...sent('g-out-3', '16:04'), type: 'order-request', payload: orderRequestDeclinedByCustomer },
+      { ...received('g-out-4', '16:12'), type: 'order-request', payload: orderRequestExpired },
+      { ...sent('g-out-5', '16:18'), type: 'order-confirmation', payload: orderConfirmationCancelled },
     ],
   },
   {
     id: 'offer-review-message',
     title: 'OfferReviewMessage',
-    entries: [{ ...stamp('g-offer-1', 'incoming', '15:24'), type: 'offer-review', payload: offerReview }],
-  },
-  {
-    id: 'order-confirmation-message',
-    title: 'OrderConfirmationMessage',
     entries: [
-      {
-        ...stamp('g-conf-1', 'outgoing', '15:30'),
-        deliveryStatus: 'read',
-        type: 'order-confirmation',
-        payload: orderConfirmation,
-      },
-      { ...stamp('g-conf-2', 'incoming', '15:36'), type: 'order-confirmation', payload: orderConfirmationViewOnly },
+      { ...received('g-offer-1', '15:24'), type: 'offer-review', payload: offerReview },
+      { ...received('g-conf-2', '15:36'), type: 'order-confirmation', payload: orderConfirmationViewOnly },
     ],
   },
   {
-    id: 'pickup-information-message',
-    title: 'PickupInformationMessage',
-    entries: [{ ...stamp('g-pickup-1', 'incoming', '15:42'), type: 'pickup-information', payload: pickupInformation }],
+    id: 'order-status-message',
+    title: 'OrderStatusMessage',
+    entries: [{ ...received('g-status-2', '15:54'), type: 'order-status', payload: orderReadyStatus }],
   },
   {
     id: 'order-timeline-message',
     title: 'OrderTimelineMessage',
     description: 'Order progress as a stepper: completed stages are checked, the current one is ringed.',
     entries: [
-      { ...stamp('g-timeline-1', 'incoming', '15:44'), type: 'order-timeline', payload: orderTimeline },
-      {
-        ...stamp('g-timeline-2', 'outgoing', '15:46'),
-        deliveryStatus: 'read',
-        type: 'order-timeline',
-        payload: orderTimelineCompleted,
-      },
+      { ...received('g-timeline-1', '15:44'), type: 'order-timeline', payload: orderTimeline },
+      { ...sent('g-timeline-2', '15:46'), type: 'order-timeline', payload: orderTimelineCompleted },
     ],
   },
   {
@@ -780,16 +815,8 @@ const commerce: GallerySpecimen[] = [
     title: 'ProductMessage',
     description: 'A product shared into the chat, with discount, stock and actions.',
     entries: [
-      { ...stamp('g-product-1', 'outgoing', '15:47'), deliveryStatus: 'read', type: 'product', payload: productShare },
-      { ...stamp('g-product-2', 'incoming', '15:47'), type: 'product', payload: productOutOfStock },
-    ],
-  },
-  {
-    id: 'order-status-message',
-    title: 'OrderStatusMessage',
-    entries: [
-      { ...stamp('g-status-1', 'outgoing', '15:48'), deliveryStatus: 'read', type: 'order-status', payload: orderConfirmedStatus },
-      { ...stamp('g-status-2', 'incoming', '15:54'), type: 'order-status', payload: orderReadyStatus },
+      { ...sent('g-product-1', '15:47'), type: 'product', payload: productShare },
+      { ...received('g-product-2', '15:47'), type: 'product', payload: productOutOfStock },
     ],
   },
 ];

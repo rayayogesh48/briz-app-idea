@@ -24,3 +24,17 @@ export { PinnedMessageBar, type PinnedMessageBarProps } from './PinnedMessageBar
 export { QuickReplies, type QuickRepliesProps } from './QuickReplies';
 export { ScrollToBottomButton, type ScrollToBottomButtonProps } from './ScrollToBottomButton';
 export { TypingIndicator, type TypingIndicatorProps } from './TypingIndicator';
+export { InChatSearchBar, type InChatSearchBarProps } from './InChatSearchBar';
+export { MultiSelectActionBar, type MultiSelectActionBarProps } from './MultiSelectActionBar';
+export { ForwardPickerModal, type ForwardPickerModalProps } from './ForwardPickerModal';
+export { MessageInfoSheet, type MessageInfoSheetProps } from './MessageInfoSheet';
+export { ReactionsDetailSheet, type ReactionsDetailSheetProps, type Reactor } from './ReactionsDetailSheet';
+export {
+  EMOJI_CATEGORIES,
+  EmojiPickerSheet,
+  type EmojiCategory,
+  type EmojiPickerSheetProps,
+} from './EmojiPickerSheet';
+export { ChatProfileSheet, type ChatProfileSheetProps } from './ChatProfileSheet';
+export { GroupInfoSheet, type GroupInfoSheetProps } from './GroupInfoSheet';
+export { LoadOlderSpinner, type LoadOlderSpinnerProps } from './LoadOlderSpinner';

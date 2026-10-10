@@ -1,6 +1,7 @@
 import { orderRequestWithProposal } from '../mocks/commerce';
 import type { ChatMessage, PollPayload } from '../types/messages';
 import { applyPollVote, chatReducer, toggleReaction } from '../utils/chatReducer';
+import { isOrderLinkedMessage } from '../utils/orderLinked';
 
 const base = { senderId: 'maya', direction: 'incoming', createdAt: '2026-08-31T09:00:00' } as const;
 
@@ -136,6 +137,68 @@ describe('chatReducer', () => {
     const next = chatReducer(messages, { type: 'toggle-reaction', messageId: 'text', emoji: '👍' });
     expect(next[1]).toBe(messages[1]);
     expect(next[0]?.reactions).toEqual([{ emoji: '👍', count: 1, reactedByMe: true }]);
+  });
+
+  it('prepends messages at the start of the list for pagination', () => {
+    const older: ChatMessage[] = [{ ...base, id: 'old-1', type: 'text', payload: { text: 'Old message' } }];
+    const next = chatReducer(messages, { type: 'prepend', messages: older });
+    expect(next).toHaveLength(messages.length + 1);
+    expect(next[0]?.id).toBe('old-1');
+    expect(next[1]?.id).toBe('text');
+  });
+
+  it('never deletes an order-linked card', () => {
+    const before = find(messages, 'order', 'order-request');
+    const deletedAt = '2026-08-31T10:00:00';
+
+    expect(chatReducer(messages, { type: 'delete', messageId: 'order' })).toHaveLength(messages.length);
+    expect(find(chatReducer(messages, { type: 'delete-for-everyone', messageId: 'order', deletedAt }), 'order', 'order-request')).toEqual(before);
+
+    const batched = chatReducer(messages, { type: 'batch-delete', messageIds: ['text', 'order'] });
+    expect(batched.map((message) => message.id)).toContain('order');
+    expect(batched.map((message) => message.id)).not.toContain('text');
+  });
+
+  it('locks every commerce card type, products included', () => {
+    const locked: ChatMessage['type'][] = [
+      'order-request',
+      'order-confirmation',
+      'offer-review',
+      'pickup-information',
+      'order-status',
+      'order-timeline',
+      'order-receipt',
+      'rating-prompt',
+      'product',
+    ];
+    for (const type of locked) expect(isOrderLinkedMessage({ type } as ChatMessage)).toBe(true);
+    expect(isOrderLinkedMessage({ type: 'text' } as ChatMessage)).toBe(false);
+  });
+
+  it('batch-deletes multiple messages at once', () => {
+    const next = chatReducer(messages, { type: 'batch-delete', messageIds: ['text', 'poll'] });
+    expect(next).toHaveLength(messages.length - 2);
+    expect(next.map((m) => m.id)).toEqual(['order', 'file']);
+  });
+
+  it('submits rating on rating-prompt messages', () => {
+    const ratingMessage: ChatMessage = {
+      ...base,
+      id: 'rating-1',
+      type: 'rating-prompt',
+      payload: { orderId: '12', storeName: 'Store', tags: ['Fast'] },
+    };
+    const list = [...messages, ratingMessage];
+    const next = chatReducer(list, {
+      type: 'submit-rating',
+      messageId: 'rating-1',
+      rating: 5,
+      tags: ['Fast'],
+    });
+    const updated = find(next, 'rating-1', 'rating-prompt');
+    expect(updated.payload.submitted).toBe(true);
+    expect(updated.payload.rating).toBe(5);
+    expect(updated.payload.selectedTags).toEqual(['Fast']);
   });
 
   it('is a no-op for unknown ids', () => {

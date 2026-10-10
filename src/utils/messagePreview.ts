@@ -56,6 +56,10 @@ export function getMessagePreview(message: ChatMessage): string {
       return `Order #${message.payload.orderId} progress`;
     case 'product':
       return message.payload.name;
+    case 'order-receipt':
+      return `Receipt #${message.payload.invoiceNumber}`;
+    case 'rating-prompt':
+      return `Rate order #${message.payload.orderId}`;
     case 'order-status':
       return message.payload.heading;
     case 'call-event':

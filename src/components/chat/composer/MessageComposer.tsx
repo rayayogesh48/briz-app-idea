@@ -1,15 +1,16 @@
-import { Check, Mic, Pencil, Plus, Send, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { Check, Mic, Pencil, Plus, Send, Smile, X } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { useTheme, useThemedStyles } from '../../../theme/ThemeProvider';
 import type { Theme } from '../../../theme/theme';
-import type { ReplyReference } from '../../../types/messages';
+import type { Participant, ReplyReference } from '../../../types/messages';
 import { triggerHaptic } from '../../../utils/haptics';
 import { ChatText } from '../primitives/ChatText';
 import { ReplyPreview } from '../shared/ReplyPreview';
 import { AttachmentMenu } from './AttachmentMenu';
 import { DEFAULT_ATTACHMENT_OPTIONS, type AttachmentOptionId } from './attachmentOptions';
+import { ComposerAutocomplete, type AutocompleteMode } from './ComposerAutocomplete';
 import { VoiceRecorderBar, type VoiceRecording } from './VoiceRecorderBar';
 
 export interface MessageComposerProps {
@@ -32,6 +33,13 @@ export interface MessageComposerProps {
   attachmentOptions?: readonly AttachmentOptionId[];
   /** Shows the microphone while the input is empty. Called when a recording is sent. */
   onSendVoice?: (recording: VoiceRecording) => void;
+
+  /** Opens full emoji picker. */
+  onOpenEmojiPicker?: () => void;
+  /** Contacts/participants for @mention autocomplete. */
+  participants?: readonly Participant[];
+  /** Hashtags for #tag autocomplete. */
+  hashtags?: readonly string[];
 
   /** Bottom safe-area inset. */
   bottomInset?: number;
@@ -58,6 +66,9 @@ export function MessageComposer({
   onAttach,
   attachmentOptions = DEFAULT_ATTACHMENT_OPTIONS,
   onSendVoice,
+  onOpenEmojiPicker,
+  participants,
+  hashtags,
   bottomInset = 0,
 }: MessageComposerProps) {
   const { colors, spacing } = useTheme();
@@ -70,6 +81,31 @@ export function MessageComposer({
   const showsMic = onSendVoice !== undefined && !isEditing && !hasText;
   const SubmitIcon = isEditing ? Check : Send;
 
+  const { autocompleteMode, autocompleteQuery } = useMemo(() => {
+    const lastWord = value.split(/\s+/).pop() ?? '';
+    if (lastWord.startsWith('@')) {
+      return { autocompleteMode: 'mention' as AutocompleteMode, autocompleteQuery: lastWord.slice(1) };
+    }
+    if (lastWord.startsWith('#')) {
+      return { autocompleteMode: 'hashtag' as AutocompleteMode, autocompleteQuery: lastWord.slice(1) };
+    }
+    return { autocompleteMode: null as AutocompleteMode, autocompleteQuery: '' };
+  }, [value]);
+
+  const handleSelectMention = (p: Participant) => {
+    const words = value.split(/\s+/);
+    words.pop();
+    const prefix = words.length > 0 ? `${words.join(' ')} ` : '';
+    onChangeText(`${prefix}@${p.name} `);
+  };
+
+  const handleSelectHashtag = (tag: string) => {
+    const words = value.split(/\s+/);
+    words.pop();
+    const prefix = words.length > 0 ? `${words.join(' ')} ` : '';
+    onChangeText(`${prefix}#${tag} `);
+  };
+
   const startRecording = () => {
     triggerHaptic('impact');
     setRecording(true);
@@ -77,6 +113,15 @@ export function MessageComposer({
 
   return (
     <View style={[styles.container, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
+      <ComposerAutocomplete
+        mode={autocompleteMode}
+        query={autocompleteQuery}
+        participants={participants}
+        hashtags={hashtags}
+        onSelectMention={handleSelectMention}
+        onSelectHashtag={handleSelectHashtag}
+      />
+
       {isEditing ? (
         <View style={styles.context}>
           <Pencil size={16} color={colors.accentPrimary} strokeWidth={2} />
@@ -110,6 +155,21 @@ export function MessageComposer({
               style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
             >
               <Plus size={24} color={colors.textPrimary} strokeWidth={1.75} />
+            </Pressable>
+          ) : null}
+
+          {onOpenEmojiPicker ? (
+            <Pressable
+              onPress={() => {
+                triggerHaptic('selection');
+                onOpenEmojiPicker();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open emoji picker"
+              testID="composer-emoji"
+              style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
+            >
+              <Smile size={22} color={colors.textSecondary} strokeWidth={1.75} />
             </Pressable>
           ) : null}
 

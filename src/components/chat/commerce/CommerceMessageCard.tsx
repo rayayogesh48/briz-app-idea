@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useThemedStyles } from '../../../theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '../../../theme/ThemeProvider';
 import type { Theme } from '../../../theme/theme';
 import type { CommerceActionConfig, OrderOutcome } from '../../../types/messages';
+import { getBubblePadding } from '../primitives/MessageBubble';
 import { CommerceCardActions, type CommerceActionCallback } from './CommerceCardActions';
 import { isFinalOutcome, type OrderOutcomeLabels } from './orderOutcomes';
 import { CommerceStatusBadge } from './sections';
@@ -26,8 +27,9 @@ export interface CommerceMessageCardProps {
 
 /**
  * Layout frame for Briz commerce messages: header, content sections, then a
- * footer with the outcome notice and actions. It owns the outcome / actions
- * rule so every commerce card behaves the same way. Render it inside a
+ * footer with the outcome notice and actions. Sections are set apart by space;
+ * the only rules are the ones above the action rows, which run edge to edge.
+ * It owns the outcome / actions rule so every commerce card behaves the same way. Render it inside a
  * `card`-padded `MessageBubble`.
  */
 export function CommerceMessageCard({
@@ -39,7 +41,9 @@ export function CommerceMessageCard({
   onAction,
   footer,
 }: CommerceMessageCardProps) {
+  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const padding = getBubblePadding(theme, 'card');
   const visibleActions = isFinalOutcome(outcome) ? [] : (actions ?? []);
   const hasFooter = outcome !== undefined || visibleActions.length > 0 || footer !== undefined;
 
@@ -50,7 +54,13 @@ export function CommerceMessageCard({
       {hasFooter ? (
         <View style={styles.footer}>
           {outcome ? <CommerceStatusBadge outcome={outcome} label={outcomeLabels?.[outcome]} /> : null}
-          {visibleActions.length > 0 ? <CommerceCardActions actions={visibleActions} onAction={onAction} /> : null}
+          {visibleActions.length > 0 ? (
+            <CommerceCardActions
+              actions={visibleActions}
+              onAction={onAction}
+              bleed={{ horizontal: padding.horizontal, bottom: footer === undefined ? padding.vertical : undefined }}
+            />
+          ) : null}
           {footer}
         </View>
       ) : null}
@@ -60,6 +70,6 @@ export function CommerceMessageCard({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    body: { marginTop: theme.spacing.xl, gap: theme.spacing.lg },
-    footer: { marginTop: theme.spacing.xl, gap: theme.spacing.lg },
+    body: { marginTop: theme.spacing.lg, gap: theme.spacing.lg },
+    footer: { marginTop: theme.spacing.lg, gap: theme.spacing.lg },
   });

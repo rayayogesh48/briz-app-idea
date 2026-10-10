@@ -10,3 +10,4 @@ export { ConversationListItem, type ConversationListItemProps } from './Conversa
 export { ConversationListSkeleton, type ConversationListSkeletonProps } from './ConversationListSkeleton';
 export { ConversationSearchBar, type ConversationSearchBarProps } from './ConversationSearchBar';
 export { SwipeActionsRow, type SwipeActionsRowProps, type SwipeSide } from './SwipeActionsRow';
+export { ContactPickerModal, type ContactPickerModalProps } from './ContactPickerModal';

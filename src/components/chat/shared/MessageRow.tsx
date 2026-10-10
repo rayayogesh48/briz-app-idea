@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react-native';
 import { useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -43,8 +44,13 @@ export interface MessageRowProps {
   showAvatar?: boolean;
   /** Highlights the row, e.g. while it is selected in a multi-select mode. */
   selected?: boolean;
+  /** Whether the conversation is in multi-select mode. */
+  selectionMode?: boolean;
+  onSelectToggle?: () => void;
   /** Hides the bubble in place while a popover draws its lifted copy, so it isn't shown twice. */
   lifted?: boolean;
+  /** Shown directly under the bubble, e.g. a safety warning about its content. */
+  notice?: ReactNode;
   /** Always show the footer. By default it appears on `single` and `last` messages. */
   showFooter?: boolean;
   formatTimestamp?: (iso: string) => string;
@@ -55,6 +61,7 @@ export interface MessageRowProps {
   onReplyPress?: () => void;
   onSwipeReply?: () => void;
   onToggleReaction?: (emoji: string) => void;
+  onShowReactionsDetail?: () => void;
   onRetry?: () => void;
 
   testID?: string;
@@ -81,13 +88,17 @@ export function MessageRow({
   sender,
   showAvatar = false,
   selected = false,
+  selectionMode = false,
+  onSelectToggle,
   lifted = false,
+  notice,
   showFooter,
   formatTimestamp,
   onLongPress,
   onReplyPress,
   onSwipeReply,
   onToggleReaction,
+  onShowReactionsDetail,
   onRetry,
   testID,
   children,
@@ -101,7 +112,7 @@ export function MessageRow({
   const hasAvatarColumn = showAvatar && !isOutgoing && sender !== undefined;
 
   const bubbleRef = useRef<View>(null);
-  const handleLongPress = onLongPress
+  const handleLongPress = onLongPress && !selectionMode
     ? () => {
         triggerHaptic('impact');
         const bubble = bubbleRef.current;
@@ -111,7 +122,7 @@ export function MessageRow({
     : undefined;
 
   return (
-    <SwipeToReply onReply={onSwipeReply}>
+    <SwipeToReply onReply={selectionMode ? undefined : onSwipeReply}>
       <View
         testID={testID}
         style={[
@@ -121,6 +132,18 @@ export function MessageRow({
           selected && { backgroundColor: colors.selection },
         ]}
       >
+        {selectionMode ? (
+          <Pressable
+            onPress={onSelectToggle}
+            hitSlop={8}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: selected }}
+            style={[styles.selectIndicator, selected && styles.selectIndicatorChecked]}
+          >
+            {selected ? <Check size={12} color={colors.textOnAccent} strokeWidth={3} /> : null}
+          </Pressable>
+        ) : null}
+
         {hasAvatarColumn ? (
           <View style={[styles.avatarColumn, { width: layout.avatarSize }]}>
             {endsGroup ? <MessageAvatar name={sender.name} uri={sender.avatarUri} /> : null}
@@ -133,9 +156,10 @@ export function MessageRow({
           ) : null}
           <Pressable
             ref={bubbleRef}
+            onPress={selectionMode ? onSelectToggle : undefined}
             onLongPress={handleLongPress}
             delayLongPress={350}
-            disabled={!onLongPress}
+            disabled={!onLongPress && !selectionMode}
             // Not an accessibility element itself, so nested text and buttons stay reachable.
             accessible={false}
             style={({ pressed }) => [styles.pressable, pressed && styles.pressed, lifted && styles.lifted]}
@@ -151,8 +175,15 @@ export function MessageRow({
             </MessageBubble>
           </Pressable>
 
+          {notice}
+
           {reactions && reactions.length > 0 ? (
-            <MessageReactions reactions={reactions} onToggle={onToggleReaction} align={isOutgoing ? 'end' : 'start'} />
+            <MessageReactions
+              reactions={reactions}
+              onToggle={onToggleReaction}
+              onPressDetails={onShowReactionsDetail}
+              align={isOutgoing ? 'end' : 'start'}
+            />
           ) : null}
 
           {footerVisible ? (
@@ -190,4 +221,19 @@ const createStyles = (theme: Theme) =>
     pressable: { maxWidth: '100%' },
     pressed: { opacity: 0.92 },
     lifted: { opacity: 0 },
+    selectIndicator: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: theme.colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: theme.spacing.sm,
+      marginEnd: theme.spacing.xs,
+    },
+    selectIndicatorChecked: {
+      backgroundColor: theme.colors.accentPrimary,
+      borderColor: theme.colors.accentPrimary,
+    },
   });

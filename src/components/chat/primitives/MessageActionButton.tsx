@@ -56,6 +56,12 @@ function useVariantColors(variant: ActionButtonVariant): VariantColors {
       return { background: colors.accentDangerContainer, foreground: colors.accentDanger };
     case 'dangerGhost':
       return { background: 'transparent', foreground: colors.accentDanger };
+    case 'plain':
+      // Text-only row in the bubble's accent, for choices that carry equal weight.
+      return {
+        background: 'transparent',
+        foreground: tone === 'success' ? colors.accentSuccess : colors.accentPrimary,
+      };
   }
 }
 
@@ -115,7 +121,13 @@ export function MessageActionButton({
       style={fullWidth ? styles.fullWidth : styles.hug}
     >
       <Animated.View
-        style={[styles.button, { backgroundColor: background }, disabled && styles.disabled, surfaceStyle]}
+        style={[
+          styles.button,
+          variant === 'plain' && styles.plain,
+          { backgroundColor: background },
+          disabled && styles.disabled,
+          surfaceStyle,
+        ]}
       >
         <Animated.View
           pointerEvents="none"
@@ -142,6 +154,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
+    // Plain rows sit edge to edge in their container, so they carry no corners of their own.
+    plain: { minHeight: theme.layout.touchTarget, borderRadius: 0 },
     fullWidth: { alignSelf: 'stretch' },
     hug: { alignSelf: 'flex-start' },
     content: {
